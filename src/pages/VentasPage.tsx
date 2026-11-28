@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
-import { CalendarIcon, X, Trash2, ShoppingCart, DollarSign, Package, FileText, Pause, Users, Pencil, Phone, Mail, MapPin, UserPlus } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CalendarIcon, X, Trash2, ShoppingCart, DollarSign, Package, FileText, Pause, Users, Pencil, Phone, Mail, MapPin, UserPlus, Search } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -94,6 +95,52 @@ export default function VentasPage() {
     const texto = `${cliente.nombre} ${cliente.apellidos} ${cliente.identificacion}`.toLowerCase();
     return texto.includes(clienteFilter.toLowerCase());
   });
+
+  // --- Selector de cliente en Nueva Venta ---
+  const MAX_CLIENTES_EN_LISTA = 5;
+  const VER_TODOS_VALUE = "__ver_todos__";
+
+  // El campo "cliente" de la venta se guarda por nombre (no por identificación).
+  // Si quieres solo el nombre, cambia esta función a: `${c.nombre}`.trim()
+  const nombreCompleto = (c: Cliente) => `${c.nombre} ${c.apellidos ?? ""}`.trim();
+
+  const [clienteSeleccionadoId, setClienteSeleccionadoId] = useState<string>("");
+  const [clienteModalOpen, setClienteModalOpen] = useState(false);
+  const [clienteModalFilter, setClienteModalFilter] = useState("");
+
+  const hayMasDeCinco = clientes.length > MAX_CLIENTES_EN_LISTA;
+
+  // Los primeros 5; si el elegido no está entre ellos (porque lo escogió en el modal), se agrega arriba.
+  const clientesEnLista = (() => {
+    const primeros = clientes.slice(0, MAX_CLIENTES_EN_LISTA);
+    const elegido = clientes.find(c => String(c.id) === clienteSeleccionadoId);
+    if (elegido && !primeros.some(c => c.id === elegido.id)) {
+      return [elegido, ...primeros.slice(0, MAX_CLIENTES_EN_LISTA - 1)];
+    }
+    return primeros;
+  })();
+
+  const seleccionarCliente = (cliente: Cliente) => {
+    setClienteSeleccionadoId(String(cliente.id));
+    setFormData(prev => ({ ...prev, cliente: nombreCompleto(cliente) }));
+  };
+
+  const handleClienteSelectChange = (value: string) => {
+    if (value === VER_TODOS_VALUE) {
+      setClienteModalFilter("");
+      setClienteModalOpen(true);
+      return;
+    }
+    const cliente = clientes.find(c => String(c.id) === value);
+    if (cliente) seleccionarCliente(cliente);
+  };
+
+  const clientesModalFiltrados = clientes.filter((c) => {
+    if (!clienteModalFilter.trim()) return true;
+    const texto = `${c.nombre} ${c.apellidos} ${c.identificacion}`.toLowerCase();
+    return texto.includes(clienteModalFilter.toLowerCase());
+  });
+  // --- Fin Selector de cliente ---
 
   const handleClienteFormChange = (field: keyof typeof clienteFormInicial, value: string) => {
     setClienteForm(prev => ({ ...prev, [field]: value }));
@@ -371,6 +418,7 @@ export default function VentasPage() {
       cliente: "",
       notas: "",
     });
+    setClienteSeleccionadoId("");
     setItems([]);
     setCurrentItem({ codigo: "", descripcion: "", cantidad: "", precioUnitario: "", descuento: "" });
     setStockDisponible(null);
@@ -478,12 +526,30 @@ export default function VentasPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="cliente">Cliente</Label>
-                  <Input
-                    id="cliente"
-                    value={formData.cliente}
-                    onChange={(e) => setFormData({ ...formData, cliente: e.target.value })}
-                    placeholder="Nombre del cliente"
-                  />
+                  <Select value={clienteSeleccionadoId} onValueChange={handleClienteSelectChange}>
+                    <SelectTrigger id="cliente">
+                      <SelectValue placeholder="Seleccione un cliente">
+                        {formData.cliente || undefined}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {clientes.length === 0 && (
+                        <div className="px-2 py-3 text-sm text-muted-foreground">
+                          No hay clientes registrados
+                        </div>
+                      )}
+                      {clientesEnLista.map((c) => (
+                        <SelectItem key={c.id} value={String(c.id)}>
+                          {nombreCompleto(c)}
+                        </SelectItem>
+                      ))}
+                      {hayMasDeCinco && (
+                        <SelectItem value={VER_TODOS_VALUE} className="font-semibold text-primary">
+                          Ver todos ({clientes.length})…
+                        </SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label>Fecha</Label>
@@ -1011,6 +1077,64 @@ export default function VentasPage() {
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirmClearOpen(false)}>Cancelar</Button>
             <Button variant="destructive" onClick={handleClearAll}>Limpiar todo</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: elegir cliente (ver todos) */}
+      <Dialog open={clienteModalOpen} onOpenChange={setClienteModalOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Seleccione el cliente</DialogTitle>
+          </DialogHeader>
+
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Input
+              value={clienteModalFilter}
+              onChange={(e) => setClienteModalFilter(e.target.value)}
+              placeholder="Escriba para buscar..."
+              className="pl-10 h-12 text-base"
+            />
+          </div>
+
+          <div className="max-h-[50vh] overflow-y-auto space-y-2 pr-1">
+            {clientesModalFiltrados.length === 0 ? (
+              <p className="text-center py-8 text-muted-foreground">
+                No se encontraron clientes
+              </p>
+            ) : (
+              clientesModalFiltrados.map((c) => {
+                const activo = String(c.id) === clienteSeleccionadoId;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      seleccionarCliente(c);
+                      setClienteModalOpen(false);
+                    }}
+                    className={cn(
+                      "w-full text-left rounded-lg border px-4 py-3 transition-colors hover:bg-accent focus:outline-none focus:ring-2 focus:ring-primary",
+                      activo && "border-primary bg-primary/10"
+                    )}
+                  >
+                    <span className="block text-lg font-medium text-foreground">
+                      {nombreCompleto(c)}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {c.identificacion}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setClienteModalOpen(false)}>
+              Cancelar
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
