@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,61 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CalendarIcon, FileText, Package, ArrowRightLeft, Download, Filter, X, TrendingUp, TrendingDown } from "lucide-react";
+import { CalendarIcon, FileText, Package, ArrowRightLeft, Download, Filter, X, TrendingUp, TrendingDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { inventoryService } from "@/services/inventoryService";
 import { initialOperarios } from "@/data/mockData";
 import { Operario } from "@/types";
+
+// Cantidad de registros por página (cámbialo a 15 si prefieres)
+const REGISTROS_POR_PAGINA = 10;
+
+interface PaginacionProps {
+  pagina: number;
+  totalRegistros: number;
+  onCambiarPagina: (pagina: number) => void;
+}
+
+const Paginacion = ({ pagina, totalRegistros, onCambiarPagina }: PaginacionProps) => {
+  const totalPaginas = Math.max(1, Math.ceil(totalRegistros / REGISTROS_POR_PAGINA));
+  if (totalRegistros <= REGISTROS_POR_PAGINA) return null;
+
+  const desde = (pagina - 1) * REGISTROS_POR_PAGINA + 1;
+  const hasta = Math.min(pagina * REGISTROS_POR_PAGINA, totalRegistros);
+
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4">
+      <p className="text-sm text-muted-foreground">
+        Mostrando {desde}–{hasta} de {totalRegistros}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onCambiarPagina(pagina - 1)}
+          disabled={pagina <= 1}
+        >
+          <ChevronLeft className="h-4 w-4 mr-1" />
+          Anterior
+        </Button>
+        <span className="text-sm font-medium px-2">
+          Página {pagina} de {totalPaginas}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onCambiarPagina(pagina + 1)}
+          disabled={pagina >= totalPaginas}
+        >
+          Siguiente
+          <ChevronRight className="h-4 w-4 ml-1" />
+        </Button>
+      </div>
+    </div>
+  );
+};
 
 const InformesPage = () => {
   // Filtros de fecha
@@ -27,6 +75,16 @@ const InformesPage = () => {
   // Filtros específicos
   const [tipoMovimiento, setTipoMovimiento] = useState<string>("all");
   const [productoFilter, setProductoFilter] = useState<string>("");
+
+  // Paginación
+  const [paginaTransacciones, setPaginaTransacciones] = useState(1);
+  const [paginaProducciones, setPaginaProducciones] = useState(1);
+
+  // Al cambiar cualquier filtro, volver a la primera página
+  useEffect(() => {
+    setPaginaTransacciones(1);
+    setPaginaProducciones(1);
+  }, [fechaInicio, fechaFin, tipoMovimiento, productoFilter]);
 
   // Obtener datos
   const movimientos = inventoryService.getMovimientos();
@@ -91,6 +149,21 @@ const InformesPage = () => {
     });
   }, [procesos, fechaInicio, fechaFin, productoFilter, productos]);
       
+  // Registros de la página actual (las estadísticas siguen usando TODOS los filtrados)
+  const movimientosPagina = useMemo(() => {
+    const totalPaginas = Math.max(1, Math.ceil(movimientosFiltrados.length / REGISTROS_POR_PAGINA));
+    const pagina = Math.min(paginaTransacciones, totalPaginas);
+    const inicio = (pagina - 1) * REGISTROS_POR_PAGINA;
+    return movimientosFiltrados.slice(inicio, inicio + REGISTROS_POR_PAGINA);
+  }, [movimientosFiltrados, paginaTransacciones]);
+
+  const procesosPagina = useMemo(() => {
+    const totalPaginas = Math.max(1, Math.ceil(procesosFiltrados.length / REGISTROS_POR_PAGINA));
+    const pagina = Math.min(paginaProducciones, totalPaginas);
+    const inicio = (pagina - 1) * REGISTROS_POR_PAGINA;
+    return procesosFiltrados.slice(inicio, inicio + REGISTROS_POR_PAGINA);
+  }, [procesosFiltrados, paginaProducciones]);
+
   // Estadísticas de transacciones
   const estadisticasTransacciones = useMemo(() => {
     const entradas = movimientosFiltrados.filter(m => m.tipo === 'entrada');
@@ -370,7 +443,7 @@ const InformesPage = () => {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        movimientosFiltrados.map((mov) => (
+                        movimientosPagina.map((mov) => (
                           
                           <TableRow key={mov.id}>
                             <TableCell>{mov.created_at}</TableCell>
@@ -393,6 +466,11 @@ const InformesPage = () => {
                     </TableBody>
                   </Table>
                 </div>
+                <Paginacion
+                  pagina={Math.min(paginaTransacciones, Math.max(1, Math.ceil(movimientosFiltrados.length / REGISTROS_POR_PAGINA)))}
+                  totalRegistros={movimientosFiltrados.length}
+                  onCambiarPagina={setPaginaTransacciones}
+                />
               </CardContent>
             </Card>
           </TabsContent>
@@ -471,7 +549,7 @@ const InformesPage = () => {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        procesosFiltrados.map((proc) => (
+                        procesosPagina.map((proc) => (
                           <TableRow key={proc.id}>
                             <TableCell>{proc.fecha_proceso}</TableCell>
                             <TableCell>{getOperarioNombre(proc.identificacion_operario)}</TableCell>
@@ -492,6 +570,11 @@ const InformesPage = () => {
                     </TableBody>
                   </Table>
                 </div>
+                <Paginacion
+                  pagina={Math.min(paginaProducciones, Math.max(1, Math.ceil(procesosFiltrados.length / REGISTROS_POR_PAGINA)))}
+                  totalRegistros={procesosFiltrados.length}
+                  onCambiarPagina={setPaginaProducciones}
+                />
               </CardContent>
             </Card>
           </TabsContent>
