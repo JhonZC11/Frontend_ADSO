@@ -164,6 +164,33 @@ function SelectorConModal({
   );
 }
 
+// ---------------------------------------------------------------------------
+// Filtro de productos por proveedor: el campo c_item del proveedor trae el/los
+// prefijos de los productos que ofrece (ej. "MP", "IN", "HRR").
+// Un código coincide si empieza con el prefijo y lo que sigue NO es otra letra
+// (así "IN" acepta "IN-001" o "IN001", pero no "INS-001").
+// ---------------------------------------------------------------------------
+type ProveedorConCItem = Proveedor & { c_item?: string | null };
+
+const prefijosDeProveedor = (prov: Proveedor | null): string[] => {
+  const raw = (prov as ProveedorConCItem | null)?.c_item ?? "";
+  return raw
+    .split(/[,;\s]+/)
+    .map(x => x.trim().toUpperCase())
+    .filter(Boolean);
+};
+
+const codigoCoincideConProveedor = (codigo: string, prov: Proveedor | null): boolean => {
+  const prefijos = prefijosDeProveedor(prov);
+  if (prefijos.length === 0) return true; // sin proveedor o sin c_item: no se filtra
+  const c = codigo.toUpperCase();
+  return prefijos.some(pref => {
+    if (!c.startsWith(pref)) return false;
+    const siguiente = c.charAt(pref.length);
+    return siguiente === "" || !/[A-Z]/.test(siguiente);
+  });
+};
+
 export default function MovimientosPage() {
   const [formData, setFormData] = useState({
     productoId: "",
@@ -209,14 +236,22 @@ export default function MovimientosPage() {
   };
 
   const handleProveedorChange = (nit: string) => {
-    setFormData({ ...formData, proveedor: nit });
-    const foundProveedor = proveedores.find(p => p.nit === nit);
-    if (foundProveedor) {
-      setProveedor(foundProveedor);
-      setFormData(prev => ({ ...prev, proveedorNombre: foundProveedor.nombre }));
-    } else {
-      setProveedor(null);
-      setFormData(prev => ({ ...prev, proveedorNombre: "" }));
+    const foundProveedor = proveedores.find(p => p.nit === nit) ?? null;
+    setProveedor(foundProveedor);
+
+    // Si el ítem ya elegido no pertenece al nuevo proveedor, se limpia
+    const itemSigueValido =
+      !formData.productoId || codigoCoincideConProveedor(formData.productoId, foundProveedor);
+
+    setFormData(prev => ({
+      ...prev,
+      proveedor: nit,
+      proveedorNombre: foundProveedor?.nombre ?? "",
+      ...(itemSigueValido ? {} : { productoId: "", descripcion_item: "" }),
+    }));
+
+    if (!itemSigueValido) {
+      setCurrentItem(prev => ({ ...prev, codigo: "", descripcion: "" }));
     }
   };
 
@@ -414,10 +449,13 @@ export default function MovimientosPage() {
   }));
 
   const productosInventario = getProductosFromInventory();
-  const opcionesProducto: OpcionSelector[] = productosInventario.map(p => ({
-    value: p.codigo,
-    label: `${p.codigo} - ${p.descripcion}`,
-  }));
+  const prefijosProveedor = prefijosDeProveedor(proveedor);
+  const opcionesProducto: OpcionSelector[] = productosInventario
+    .filter(p => codigoCoincideConProveedor(p.codigo, proveedor))
+    .map(p => ({
+      value: p.codigo,
+      label: `${p.codigo} - ${p.descripcion}`,
+    }));
 
   const handleProductoSelect = (codigo: string) => {
     const prod = productosInventario.find(p => p.codigo === codigo);
@@ -437,7 +475,7 @@ export default function MovimientosPage() {
         <Card>
           <CardContent className="pt-6 space-y-6">
             {/* Header Form */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="motivo">Motivo:</Label>
                 <Input
@@ -487,8 +525,8 @@ export default function MovimientosPage() {
             </div>
 
             {/* Proveedor */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="space-y-2 col-span-2">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="space-y-2">
                 <Label htmlFor="proveedor">Proveedor</Label>
                 <SelectorConModal
                   id="proveedor"
@@ -543,9 +581,16 @@ export default function MovimientosPage() {
             <div className="space-y-4">
               <Label className="text-base font-semibold">Ítems</Label>
               
-              <div className="grid grid-cols-6 gap-2 items-end">
-                <div className="space-y-2 col-span-2">
-                  <Label htmlFor="item-codigo">Item</Label>
+              <div className="grid grid-cols-5 gap-2 items-end">
+                <div className="space-y-2 ">
+                  <Label htmlFor="item-codigo">
+                    Item
+                    {prefijosProveedor.length > 0 && (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        (solo {prefijosProveedor.join(", ")})
+                      </span>
+                    )}
+                  </Label>
                   <SelectorConModal
                     id="item-codigo"
                     value={formData.productoId ?? ""}
@@ -554,7 +599,11 @@ export default function MovimientosPage() {
                     placeholder="Seleccione un ítem"
                     tituloModal="Seleccione el ítem"
                     placeholderBusqueda="Buscar por código o nombre..."
-                    mensajeVacio="No hay productos registrados"
+                    mensajeVacio={
+                      prefijosProveedor.length > 0
+                        ? `Este proveedor no tiene productos con prefijo ${prefijosProveedor.join(", ")}`
+                        : "No hay productos registrados"
+                    }
                   />
                 </div>
                 <div className="space-y-2 col-span-2">
