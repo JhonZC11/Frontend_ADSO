@@ -25,8 +25,9 @@ export const createCliente = async (
 ): Promise<Cliente> => {
   const res = await fetch(API_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json",Accept: "application/json" },
     body: JSON.stringify(data),
+    
   });
 
   if (!res.ok) {
@@ -40,7 +41,7 @@ export const createCliente = async (
 export const updateCliente = async (id: number, data: any) => {
   const res = await fetch(`${API_URL}/${id}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(data),
   });
 
