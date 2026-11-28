@@ -21,6 +21,7 @@ export default function ProveedoresPage() {
   const [formData, setFormData] = useState({
     nit: "",
     nombre: "",
+    c_item: "",
   });
   
   // Edit states
@@ -69,11 +70,12 @@ export default function ProveedoresPage() {
     try {
       const newOperario = await createProveedor({
         nit: formData.nit,
-        nombre: formData.nombre
+        nombre: formData.nombre,
+        c_item: formData.c_item,
       });
   
       setProveedores(prev => [...prev, newOperario]);
-      setFormData({ nit: "", nombre: ""});
+      setFormData({ nit: "", nombre: "", c_item: "" });
   
       showDialog("success", "Operario registrado correctamente");
     } catch (error: any) {
@@ -156,6 +158,7 @@ export default function ProveedoresPage() {
                       <TableRow className="bg-muted/50">
                         <TableHead>NIT</TableHead>
                         <TableHead>Nombre</TableHead>
+                        <TableHead>Código Item</TableHead>
                         <TableHead className="w-24">Acciones</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -164,6 +167,7 @@ export default function ProveedoresPage() {
                         <TableRow key={proveedor.id}>
                           <TableCell>{proveedor.nit}</TableCell>
                           <TableCell>{proveedor.nombre}</TableCell>
+                          <TableCell>{proveedor.c_item}</TableCell>
                           <TableCell>
                             <div className="flex gap-2">
                               <Button
@@ -191,7 +195,7 @@ export default function ProveedoresPage() {
               </TabsContent>
 
               <TabsContent value="agregar" className="space-y-4">
-                <div className="grid grid-cols-2 gap-4 items-end">
+                <div className="grid grid-cols-3 gap-4 items-end">
                   <div className="space-y-2">
                     <Label htmlFor="nit">NIT</Label>
                     <Input
@@ -210,6 +214,15 @@ export default function ProveedoresPage() {
                       placeholder="Nombre del proveedor"
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="c_item">Código Item</Label>
+                    <Input
+                      id="c_item"
+                      value={formData.c_item}
+                      onChange={(e) => setFormData({ ...formData, c_item: e.target.value })}
+                      placeholder="Codigo del item"
+                    />
+                  </div>
                 </div>
 
                 <div className="border rounded-lg overflow-hidden">
@@ -218,6 +231,7 @@ export default function ProveedoresPage() {
                       <TableRow className="bg-muted/50">
                         <TableHead>NIT</TableHead>
                         <TableHead>Nombre</TableHead>
+                        <TableHead>Código Item</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -225,6 +239,7 @@ export default function ProveedoresPage() {
                         <TableRow key={proveedor.id}>
                           <TableCell>{proveedor.nit}</TableCell>
                           <TableCell>{proveedor.nombre}</TableCell>
+                          <TableCell>{proveedor.c_item}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

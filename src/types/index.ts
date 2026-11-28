@@ -17,6 +17,7 @@ export interface Proveedor {
   id: string;
   nit: string;
   nombre: string;
+  c_item: string;
 }
 
 export interface Movimiento {

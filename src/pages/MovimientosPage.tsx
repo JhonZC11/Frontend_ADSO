@@ -9,7 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, X, Plus, Trash2, TicketPlusIcon } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CalendarIcon, X, Plus, Trash2, TicketPlusIcon, Search } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,142 @@ const getProductosFromInventory = () => {
     productoId: p.id,
   }));
 };
+
+// ---------------------------------------------------------------------------
+// Selector reutilizable: lista desplegable con hasta 5 opciones y, si hay más,
+// la opción "Ver todos (N)…" que abre un modal con buscador para elegir.
+// ---------------------------------------------------------------------------
+interface OpcionSelector {
+  value: string;
+  label: string;
+}
+
+interface SelectorConModalProps {
+  id?: string;
+  value: string;
+  opciones: OpcionSelector[];
+  onChange: (value: string) => void;
+  placeholder: string;
+  tituloModal: string;
+  placeholderBusqueda?: string;
+  mensajeVacio?: string;
+  maxEnLista?: number;
+}
+
+const VER_TODOS_VALUE = "__ver_todos__";
+
+function SelectorConModal({
+  id,
+  value,
+  opciones,
+  onChange,
+  placeholder,
+  tituloModal,
+  placeholderBusqueda = "Escriba para buscar...",
+  mensajeVacio = "No hay registros",
+  maxEnLista = 5,
+}: SelectorConModalProps) {
+  const [modalOpen, setModalOpen] = useState(false);
+  const [filtro, setFiltro] = useState("");
+
+  const hayMas = opciones.length > maxEnLista;
+  const elegida = opciones.find(o => o.value === value);
+
+  // Primeras N opciones; si la elegida (p. ej. desde el modal) no está, se agrega arriba.
+  const enLista = (() => {
+    const primeras = opciones.slice(0, maxEnLista);
+    if (elegida && !primeras.some(o => o.value === elegida.value)) {
+      return [elegida, ...primeras.slice(0, maxEnLista - 1)];
+    }
+    return primeras;
+  })();
+
+  const filtradas = opciones.filter(o =>
+    !filtro.trim() || o.label.toLowerCase().includes(filtro.toLowerCase())
+  );
+
+  const handleSelectChange = (nuevo: string) => {
+    if (nuevo === VER_TODOS_VALUE) {
+      setFiltro("");
+      // Se abre en el siguiente ciclo para que el menú termine de cerrarse primero
+      setTimeout(() => setModalOpen(true), 0);
+      return;
+    }
+    onChange(nuevo);
+  };
+
+  return (
+    <>
+      <Select value={value} onValueChange={handleSelectChange}>
+        <SelectTrigger id={id}>
+          <SelectValue placeholder={placeholder}>{elegida?.label || undefined}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {opciones.length === 0 && (
+            <div className="px-2 py-3 text-sm text-muted-foreground">{mensajeVacio}</div>
+          )}
+          {enLista.map(o => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+          {hayMas && (
+            <SelectItem value={VER_TODOS_VALUE} className="font-semibold text-primary">
+              Ver todos ({opciones.length})…
+            </SelectItem>
+          )}
+        </SelectContent>
+      </Select>
+
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{tituloModal}</DialogTitle>
+          </DialogHeader>
+
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Input
+              value={filtro}
+              onChange={(e) => setFiltro(e.target.value)}
+              placeholder={placeholderBusqueda}
+              className="pl-10 h-12 text-base"
+            />
+          </div>
+
+          <div className="max-h-[50vh] overflow-y-auto space-y-2 pr-1">
+            {filtradas.length === 0 ? (
+              <p className="text-center py-8 text-muted-foreground">No se encontraron resultados</p>
+            ) : (
+              filtradas.map(o => (
+                <button
+                  key={o.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(o.value);
+                    setModalOpen(false);
+                  }}
+                  className={cn(
+                    "w-full text-left rounded-lg border px-4 py-3 text-lg font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus:ring-2 focus:ring-primary",
+                    o.value === value && "border-primary bg-primary/10"
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>
+              Cancelar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 export default function MovimientosPage() {
   const [formData, setFormData] = useState({
@@ -271,6 +408,22 @@ export default function MovimientosPage() {
     setConfirmClearOpen(false);
   };
 
+  const opcionesProveedor: OpcionSelector[] = proveedores.map(p => ({
+    value: p.nit,
+    label: `${p.nit} - ${p.nombre}`,
+  }));
+
+  const productosInventario = getProductosFromInventory();
+  const opcionesProducto: OpcionSelector[] = productosInventario.map(p => ({
+    value: p.codigo,
+    label: `${p.codigo} - ${p.descripcion}`,
+  }));
+
+  const handleProductoSelect = (codigo: string) => {
+    const prod = productosInventario.find(p => p.codigo === codigo);
+    handleItemCodigoChange(codigo, prod?.descripcion ?? "");
+  };
+
   return (
     <MainLayout>
       <div className="space-y-6">
@@ -335,13 +488,17 @@ export default function MovimientosPage() {
 
             {/* Proveedor */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="space-y-2">
+              <div className="space-y-2 col-span-2">
                 <Label htmlFor="proveedor">Proveedor</Label>
-                <Input
+                <SelectorConModal
                   id="proveedor"
                   value={formData.proveedor}
-                  onChange={(e) => handleProveedorChange(e.target.value)}
-                  placeholder="NIT"
+                  opciones={opcionesProveedor}
+                  onChange={handleProveedorChange}
+                  placeholder="Seleccione un proveedor"
+                  tituloModal="Seleccione el proveedor"
+                  placeholderBusqueda="Buscar por NIT o nombre..."
+                  mensajeVacio="No hay proveedores registrados"
                 />
               </div>
               <div className="space-y-2">
@@ -386,15 +543,19 @@ export default function MovimientosPage() {
             <div className="space-y-4">
               <Label className="text-base font-semibold">Ítems</Label>
               
-              <div className="grid grid-cols-5 gap-2 items-end">
-                <div className="space-y-2">
+              <div className="grid grid-cols-6 gap-2 items-end">
+                <div className="space-y-2 col-span-2">
                   <Label htmlFor="item-codigo">Item</Label>
-                  <Input
+                  <SelectorConModal
+                    id="item-codigo"
                     value={formData.productoId ?? ""}
-                    onChange={(e) => handleItemCodigoChange(e.target.value, currentItem.descripcion)}
-                    placeholder="01"
+                    opciones={opcionesProducto}
+                    onChange={handleProductoSelect}
+                    placeholder="Seleccione un ítem"
+                    tituloModal="Seleccione el ítem"
+                    placeholderBusqueda="Buscar por código o nombre..."
+                    mensajeVacio="No hay productos registrados"
                   />
-
                 </div>
                 <div className="space-y-2 col-span-2">
                   <Label htmlFor="item-descripcion">Descripción</Label>
