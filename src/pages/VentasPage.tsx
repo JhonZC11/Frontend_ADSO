@@ -402,8 +402,10 @@ export default function VentasPage() {
     };
   
     try {
-      const ventaCreada = await createVenta(payload);
-      setVentas(prev => [...prev, ventaCreada]);
+      await createVenta(payload);
+      // Recargamos desde el servidor para que la venta nueva tenga exactamente
+      // los mismos campos que las demás (en vez de agregar la respuesta del POST tal cual).
+      setVentas(await fetchVentas());
       toast.success("Inventario actualizado correctamente");
       showDialog("success", "La venta se ha registrado satisfactoriamente");
       handleClearAll();
@@ -851,7 +853,7 @@ export default function VentasPage() {
                           <TableCell>{venta.cantidad}</TableCell>
                           <TableCell>${Number(venta.precio_unitario).toLocaleString('es-CO')}</TableCell>
                           <TableCell>${Number(venta.cantidad * venta.precio_unitario*10).toLocaleString('es-CO')}</TableCell>
-                          <TableCell className="text-destructive">-${venta.descuento.toLocaleString()}</TableCell>
+                          <TableCell className="text-destructive">-${Number(venta.descuento ?? 0).toLocaleString('es-CO')}</TableCell>
                           <TableCell className="font-bold text-primary">${Number(venta.total).toLocaleString('es-CO')}</TableCell>
                         </TableRow>
                       ))}
