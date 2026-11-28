@@ -74,11 +74,6 @@ const menuItems = [
     items: []
   },
   { 
-    title: "Documentos", 
-    icon: FolderOpen,
-    items: []
-  },
-  { 
     title: "Nómina", 
     icon: Users,
     items: [
