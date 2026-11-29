@@ -19,6 +19,7 @@ import { VentaItem, Venta } from "@/types";
 import { toast } from "sonner";
 import { inventoryService } from "@/services/inventoryService";
 import { createVenta, fetchVentas } from "@/services/ventaService";
+import { CajaPanel } from "@/components/ventas/CajaPanel";
 import { fetchClientes, createCliente, updateCliente, deleteCliente, Cliente } from "@/services/clienteApi";
 
 
@@ -459,6 +460,9 @@ export default function VentasPage() {
             </Button>
           </div>
         </div>
+
+        {/* Caja del día: base de cambio y cuadre */}
+        <CajaPanel version={ventas.length} />
 
         {/* Resumen cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
