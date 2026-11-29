@@ -45,6 +45,7 @@ const menuItems = [
     icon: Package,
     items: [
       { title: "Gestión de Inventario", url: "/inventarios/productos" },
+      { title: "Revisión de Existencias", url: "/inventarios/revision" }
     ]
   },
   { 

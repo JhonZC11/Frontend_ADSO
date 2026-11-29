@@ -13,6 +13,7 @@ import ProcesosPage from "./pages/ProcesosPage";
 import AnalisisNominaPage from "./pages/AnalisisNominaPage";
 import InformesPage from "./pages/InformesPage";
 import VentasPage from "./pages/VentasPage";
+import RevisionInventarioPage from "./pages/RevisionInventarioPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -32,6 +33,7 @@ const App = () => (
           <Route path="/transacciones/proveedores" element={<ProveedoresPage />} />
           <Route path="/inventarios/productos" element={<InventariosPage />} />
           <Route path="/procesos/produccion" element={<ProcesosPage />} />
+          <Route path="/inventarios/revision" element={<RevisionInventarioPage />} />
           <Route path="/informes/reportes" element={<InformesPage />} />
           <Route path="/ventas/registro" element={<VentasPage />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
