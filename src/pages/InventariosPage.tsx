@@ -646,7 +646,7 @@ export default function InventariosPage() {
                               </div>
                             </TableCell>
                             <TableCell>{getCategoriaNombre(producto.categoriaId)}</TableCell>
-                            <TableCell className="text-right font-medium">{producto.stockActual}</TableCell>
+                            <TableCell className="text-right font-medium">{Number(producto.stockActual).toFixed(2)}</TableCell>
                             <TableCell>{producto.unidadMedida}</TableCell>{/*
                             <TableCell className="text-right">{formatCurrency(producto.precioUnitario)}</TableCell>
                             <TableCell className="text-right font-medium">
