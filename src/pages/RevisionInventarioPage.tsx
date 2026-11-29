@@ -9,12 +9,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { inventoryService } from "@/services/inventoryService";
 import { toast } from "sonner";
 
-interface RevisionItem { productoId: string; codigo: string; nombre: string; unidad: string; fisico: number; sistema: number; diferencia: number; }
-interface Revision { id: string; mes: number; anio: number; fecha: string; items: RevisionItem[]; }
+import { fetchRevisiones, createRevision } from "@/services/revisionInventarioApi";
+import type { Revision } from "@/services/revisionInventarioApi";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
-const KEY = "revisiones_inventario";
-const load = (): Revision[] => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } };
+// Fecha de hoy en hora local (toISOString usa UTC y de noche en Colombia daría el día siguiente)
+const hoyLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().split("T")[0]; };
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const RevisionInventarioPage = () => {
   const [productos, setProductos] = useState(inventoryService.getProductos().filter(p => p.activo));
@@ -22,27 +23,42 @@ const RevisionInventarioPage = () => {
   const [mes, setMes] = useState(now.getMonth() + 1);
   const [anio, setAnio] = useState(now.getFullYear());
   const [fisicos, setFisicos] = useState<Record<string, string>>({});
-  const [revisiones, setRevisiones] = useState<Revision[]>(load);
+  const [revisiones, setRevisiones] = useState<Revision[]>([]);
+  const [guardando, setGuardando] = useState(false);
   const [verId, setVerId] = useState<string | null>(null);
 
   useEffect(() => { const off = inventoryService.subscribe(() => setProductos(inventoryService.getProductos().filter(p => p.activo))); return () => { off(); }; }, []);
 
+  useEffect(() => {
+    fetchRevisiones().then(setRevisiones).catch(() => toast.error("No se pudieron cargar las revisiones"));
+  }, []);
+
   const filas = useMemo(() => productos.map(p => {
     const v = fisicos[p.id];
     const fisico = v === undefined || v === "" ? null : Number(v);
-    return { p, fisico, diferencia: fisico === null ? null : fisico - p.stockActual };
+    return { p, fisico, diferencia: fisico === null ? null : round2(fisico - p.stockActual) };
   }), [productos, fisicos]);
 
-  const guardar = () => {
+  const guardar = async () => {
+    if (!Number.isInteger(anio) || anio < 2000 || anio > 2100) { toast.error("Ingresa un año válido"); return; }
     if (filas.some(f => f.fisico === null)) { toast.error("Ingresa la existencia física de todos los productos"); return; }
-    const rev: Revision = {
-      id: Date.now().toString(), mes, anio, fecha: new Date().toISOString().split("T")[0],
-      items: filas.map(f => ({ productoId: f.p.id, codigo: f.p.codigo, nombre: f.p.nombre, unidad: f.p.unidadMedida, fisico: f.fisico!, sistema: f.p.stockActual, diferencia: f.diferencia! })),
-    };
-    const next = [rev, ...revisiones];
-    setRevisiones(next); localStorage.setItem(KEY, JSON.stringify(next));
-    setFisicos({});
-    toast.success(`Inventario, mes ${mes} del ${anio} guardado`);
+    if (filas.some(f => Number.isNaN(f.fisico!) || f.fisico! < 0)) { toast.error("Las existencias físicas no pueden ser negativas"); return; }
+
+    setGuardando(true);
+    try {
+      const nueva = await createRevision({
+        mes, anio, fecha: hoyLocal(),
+        items: filas.map(f => ({ productoId: Number(f.p.id), fisico: f.fisico!, sistema: f.p.stockActual })),
+      });
+      setRevisiones(r => [nueva, ...r]);
+      setFisicos({});
+      toast.success(`Inventario, mes ${mes} del ${anio} guardado`);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message ?? "No se pudo guardar la revisión");
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const ver = revisiones.find(r => r.id === verId);
@@ -82,7 +98,7 @@ const RevisionInventarioPage = () => {
                 </TableRow>))}
               </TableBody>
             </Table>
-            <div className="flex justify-end"><Button onClick={guardar}>Guardar revisión</Button></div>
+            <div className="flex justify-end"><Button onClick={guardar} disabled={guardando}>{guardando ? "Guardando..." : "Guardar revisión"}</Button></div>
           </CardContent>
         </Card>
         <Card>
