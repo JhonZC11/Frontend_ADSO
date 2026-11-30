@@ -72,7 +72,7 @@ const menuItems = [
   { 
     title: "Consulta", 
     icon: Search,
-    items: []
+    items: [{ title: "Análisis de balance", url: "/consulta/balance" },]
   },
   { 
     title: "Nómina", 
